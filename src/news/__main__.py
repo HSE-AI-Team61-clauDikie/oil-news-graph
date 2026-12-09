@@ -82,7 +82,7 @@ def parse_args() -> argparse.Namespace:
     run.add_argument("--only", help="регионы через запятую, например us,sa")
     commands.add_parser(
         "status",
-        help="таблица прогона по регионам: скачано, отфильтровано, собрано",
+        help="страны: завершены, в обработке, ещё не начаты",
     )
     commands.add_parser(
         "sample",
@@ -502,7 +502,10 @@ def main() -> None:
         "train": lambda: classifier_command(settings, regions, args),
         "filter": lambda: filter_region(settings, args.region),
         "run": lambda: run_regions(settings, regions, args),
-        "status": lambda: log_table(progress.status(settings, list(regions.values()))),
+        "status": lambda: logger.info(
+            "\n%s",
+            progress.format_status(progress.status(settings, list(regions.values()))),
+        ),
     }
     commands[args.command]()
 
