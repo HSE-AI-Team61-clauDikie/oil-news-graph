@@ -3,6 +3,8 @@
 import argparse
 import re
 from collections import Counter
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zlib import crc32
@@ -141,6 +143,32 @@ def mean_word_vectors(model: Word2Vec, documents: pd.Series) -> np.ndarray:
     return np.vstack(vectors)
 
 
+def predict_numeric_baseline(
+    train: pd.DataFrame,
+    held_out: pd.DataFrame,
+    columns: list[str],
+) -> np.ndarray:
+    """
+    Обучить Ridge с медианным заполнением и стандартизацией.
+
+    Parameters:
+        - train: обучающие недели с таргетом;
+        - held_out: недели для прогноза;
+        - columns: используемые признаки.
+
+    Returns:
+        Прогнозы в порядке строк held_out.
+    """
+
+    baseline = make_pipeline(
+        SimpleImputer(strategy="median"),
+        StandardScaler(),
+        Ridge(alpha=10),
+    )
+    baseline.fit(train[columns], train[TARGET].to_numpy(dtype=float))
+    return baseline.predict(held_out[columns])
+
+
 def predict_baselines(
     train: pd.DataFrame, held_out: pd.DataFrame, documents: pd.Series
 ) -> dict[str, np.ndarray]:
@@ -153,11 +181,11 @@ def predict_baselines(
         ("M1_count", counts),
         ("M1_direction", features),
     ):
-        baseline = make_pipeline(
-            SimpleImputer(strategy="median"), StandardScaler(), Ridge(alpha=10)
+        predictions[name] = predict_numeric_baseline(
+            train,
+            held_out,
+            columns,
         )
-        baseline.fit(train[columns], y)
-        predictions[name] = baseline.predict(held_out[columns])
 
     train_docs = train.forecast_monday.map(documents).fillna("")
     test_docs = held_out.forecast_monday.map(documents).fillna("")
@@ -182,45 +210,79 @@ def predict_baselines(
     return predictions
 
 
-def evaluate(
-    weekly: pd.DataFrame, documents: pd.Series
+def evaluate_models(
+    weekly: pd.DataFrame,
+    predict: Callable[[pd.DataFrame, pd.DataFrame], dict[str, np.ndarray]],
+    split: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Оценить модели на общем временном разбиении.
+
+    Parameters:
+        - weekly: недели с датами релизов, таргетом и признаками;
+        - predict: модели, обучаемые на первом из двух переданных наборов;
+        - split: validation для 2022 года или test для 2023–2026 годов.
+
+    Returns:
+        Метрики и прогнозы по неделям.
+
+    Raises:
+        ValueError: для разбиения нет обучающих или оцениваемых недель.
+    """
+
+    start, stop = {"validation": ("2022", "2023"), "test": ("2023", "2027")}[split]
     weeks = weekly.loc[
         weekly.complete_news_window
         & weekly[TARGET].notna()
         & weekly.release_date.ge(weekly.forecast_monday)
     ]
+    held_out = weeks.loc[weeks.forecast_monday.between(start, stop, inclusive="left")]
+    train = weeks.loc[weeks.release_date.lt(held_out.forecast_monday.min())]
+    if train.empty or held_out.empty:
+        msg = f"Для разбиения {split} нужны обучающие и оцениваемые недели"
+        raise ValueError(msg)
+
+    y = held_out[TARGET].to_numpy(dtype=float)
+    forecasts = held_out[["release_date", "period", "forecast_at", TARGET]].assign(
+        split=split
+    )
     scores = []
-    forecasts = []
-    for split, start, stop in (
-        ("validation", "2022", "2023"),
-        ("test", "2023", "2027"),
-    ):
-        day = weeks.forecast_monday
-        boundary = weeks.loc[
-            day.between(start, stop, inclusive="left"), "forecast_monday"
-        ].min()
-        train = weeks.loc[weeks.release_date.lt(boundary)]
-        held_out = weeks.loc[day.between(start, stop, inclusive="left")]
-        y = held_out[TARGET].to_numpy(dtype=float)
-        output = held_out[["release_date", "period", "forecast_at", TARGET]].assign(
-            split=split
+    for name, predictions in predict(train, held_out).items():
+        forecasts[name] = predictions
+        scores.append(
+            {
+                "split": split,
+                "model": name,
+                "train_weeks": len(train),
+                "weeks": len(held_out),
+                "mae_mmbbl": np.abs(y - predictions).mean(),
+                "rmse_mmbbl": np.sqrt(np.square(y - predictions).mean()),
+                "sign_accuracy": (np.sign(y) == np.sign(predictions)).mean(),
+            }
         )
-        for name, predictions in predict_baselines(train, held_out, documents).items():
-            output[name] = predictions
-            scores.append(
-                {
-                    "split": split,
-                    "model": name,
-                    "train_weeks": len(train),
-                    "weeks": len(held_out),
-                    "mae_mmbbl": np.abs(y - predictions).mean(),
-                    "rmse_mmbbl": np.sqrt(np.square(y - predictions).mean()),
-                    "sign_accuracy": (np.sign(y) == np.sign(predictions)).mean(),
-                }
-            )
-        forecasts.append(output)
-    return pd.DataFrame(scores), pd.concat(forecasts, ignore_index=True)
+    return pd.DataFrame(scores), forecasts
+
+
+def evaluate(
+    weekly: pd.DataFrame, documents: pd.Series
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Вернуть метрики и прогнозы бейзлайнов на валидации и тесте."""
+
+    predict = partial(predict_baselines, documents=documents)
+    validation_metrics, validation_forecasts = evaluate_models(
+        weekly,
+        predict,
+        "validation",
+    )
+    test_metrics, test_forecasts = evaluate_models(
+        weekly,
+        predict,
+        "test",
+    )
+    return (
+        pd.concat([validation_metrics, test_metrics], ignore_index=True),
+        pd.concat([validation_forecasts, test_forecasts], ignore_index=True),
+    )
 
 
 def run(output: Path) -> pd.DataFrame:
