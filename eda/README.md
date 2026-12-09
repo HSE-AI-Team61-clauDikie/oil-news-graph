@@ -29,6 +29,17 @@ uv run python eda/monday_baseline.py
 
 В `eda/data/derived/monday_baseline/` сохраняются `article_scores.parquet`, `weekly_features.parquet`, `language_coverage.csv`, `predictions.csv` и `metrics.csv`.
 
+Чтобы сравнить простое среднее с весами по давности, запустите из корня репозитория:
+
+```bash
+uv run --locked python eda/weekly_news_background.py
+```
+
+Скрипт сверяет простое среднее с бейзлайном и сохраняет оба признака в
+`weekly_news_background.parquet` рядом с входами. За каждые три дня вес
+уменьшается вдвое. Нулевые оценки входят в знаменатель. Полные недели без
+оценок сохраняются с пропусками.
+
 ---
 
 Разведочный анализ данных из `processed.zip`: EIA, консенсус и API, фьючерсы WTI, FRED и
