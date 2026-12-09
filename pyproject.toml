@@ -26,6 +26,7 @@ dependencies = [
 
 [dependency-groups]
 eda = [
+    "gensim>=4.4.0",
     "matplotlib>=3.11.2",
     "scipy>=1.18.1",
     "scikit-learn>=1.9.1",
