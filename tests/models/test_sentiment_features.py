@@ -1,93 +1,57 @@
-from datetime import time
+"""Тесты подготовки monday baseline коллег."""
+
+from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from models.sentiment_features import (
-    build_weekly_sentiment_features,
-    infer_sentiment_schema,
-    normalize_sentiment,
-)
+from models.sentiment_features import prepare_monday_weekly_features
 
 
-def test_infer_probabilities_and_timestamp() -> None:
-    frame = pd.DataFrame(
+def _weekly_frame() -> pd.DataFrame:
+    releases = pd.date_range("2020-01-08", periods=12, freq="7D")
+    forecast_monday = releases - pd.Timedelta(days=2)
+    first_news = forecast_monday - pd.Timedelta(days=7)
+    last_news = forecast_monday - pd.Timedelta(days=1)
+    return pd.DataFrame(
         {
-            "publish_date": ["2026-01-01"],
-            "positive_probability": [0.7],
-            "negative_probability": [0.1],
-            "neutral_probability": [0.2],
+            "release_date": releases,
+            "period": releases - pd.Timedelta(days=5),
+            "actual_mmbbl": np.arange(12, dtype=float),
+            "surprise_mmbbl": np.arange(12, dtype=float) / 10,
+            "forecast_monday": forecast_monday,
+            "forecast_at": forecast_monday + pd.Timedelta(hours=9),
+            "actual_lag1": np.nan,
+            "surprise_lag1": np.nan,
+            "actual_lag2": np.nan,
+            "surprise_lag2": np.nan,
+            "actual_lag3": np.nan,
+            "surprise_lag3": np.nan,
+            "actual_lag4": np.nan,
+            "surprise_lag4": np.nan,
+            "article_count": np.full(12, 100.0),
+            "scored_count": np.full(12, 60.0),
+            "direction_mean": np.zeros(12),
+            "first_news_day": first_news,
+            "last_news_day": last_news,
+            "complete_news_window": [False, *([True] * 11)],
+            "log_article_count": np.log(np.full(12, 100.0)),
         },
     )
-    schema = infer_sentiment_schema(frame)
-    assert schema.timestamp == "publish_date"
-    assert schema.positive_probability == "positive_probability"
-    assert schema.negative_probability == "negative_probability"
 
 
-def test_normalize_removes_duplicates_unreliable_and_direct_leakage() -> None:
-    frame = pd.DataFrame(
-        {
-            "date": ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"],
-            "title": [
-                "Refinery outage cuts supply",
-                "Same story repost",
-                "EIA crude inventories rose by 5 million barrels",
-                "Pipeline maintenance",
-            ],
-            "sentiment_label": ["negative", "negative", "neutral", "positive"],
-            "duplicate_of": [np.nan, 1, np.nan, np.nan],
-            "date_source": ["media_cloud", "media_cloud", "media_cloud", "unreliable"],
-        },
-    )
-    normalized, _, audit = normalize_sentiment(frame)
-    assert len(normalized) == 1
-    assert audit.duplicate_rows_removed == 1
-    assert audit.unreliable_dates_removed == 1
-    assert audit.leakage_rows_removed == 1
-    assert normalized["_sentiment_score"].iloc[0] == -1.0
+def test_prepare_filters_incomplete_window() -> None:
+    prepared, audit = prepare_monday_weekly_features(_weekly_frame())
+    assert len(prepared) == 11
+    assert audit.incomplete_windows == 1
 
 
-def test_date_only_news_excludes_release_day() -> None:
-    frame = pd.DataFrame(
-        {
-            "date": ["2026-01-06", "2026-01-07"],
-            "sentiment_label": ["negative", "positive"],
-            "source": ["a", "b"],
-        },
-    )
-    normalized, schema, audit = normalize_sentiment(frame)
-    assert audit.date_only_timestamps is True
-    weekly = build_weekly_sentiment_features(
-        normalized,
-        pd.Series(pd.to_datetime(["2026-01-07"])),
-        prediction_clock=time(10, 25),
-        date_only_news=True,
-        source_column=schema.source,
-    )
-    assert weekly.loc[0, "news_count"] == 1
-    assert weekly.loc[0, "sentiment_mean"] == -1.0
+def test_prepare_derives_scored_share() -> None:
+    prepared, _ = prepare_monday_weekly_features(_weekly_frame())
+    assert np.allclose(prepared["scored_share"], 0.6)
 
 
-def test_intraday_news_respects_1025_eastern_cutoff() -> None:
-    frame = pd.DataFrame(
-        {
-            "published_at": [
-                "2026-01-07T15:20:00Z",
-                "2026-01-07T15:30:00Z",
-            ],
-            "sentiment_label": ["negative", "positive"],
-        },
-    )
-    normalized, schema, audit = normalize_sentiment(frame)
-    assert audit.date_only_timestamps is False
-    weekly = build_weekly_sentiment_features(
-        normalized,
-        pd.Series(pd.to_datetime(["2026-01-07"])),
-        prediction_clock=time(10, 25),
-        date_only_news=False,
-        source_column=schema.source,
-    )
-    # 7 Jan 2026 is EST, so 10:25 ET = 15:25 UTC.
-    assert weekly.loc[0, "news_count"] == 1
-    assert weekly.loc[0, "sentiment_mean"] == -1.0
+def test_prepare_does_not_repair_lags() -> None:
+    prepared, _ = prepare_monday_weekly_features(_weekly_frame())
+    assert prepared["actual_lag1"].isna().all()
+    assert prepared["surprise_lag1"].isna().all()
