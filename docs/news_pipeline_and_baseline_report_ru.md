@@ -2413,6 +2413,16 @@ API - Consensus
 
 Выраженного выигрыша не видно. Остановки удалось подтвердить только на 5 из 96 тестовых недель.
 
+### Как повторить три расчёта
+
+Из командного снимка `oil-news-graph-dataset-2026-11-20` нужны `eda/data/derived/weekly_frame.parquet` и `eda/data/processed/eia/eia_weekly_features.parquet`. [Разметка остановок](../eda/inputs/us_refinery_outages.csv) содержит дату первой подтверждающей публикации, НПЗ и идентификатор статьи для каждого из 38 эпизодов. [Даты API](../eda/inputs/wsb_release_dates_2025_2026.csv) нужны для сверки порядка релизов. Команды запускаются из корня репозитория.
+
+```bash
+PYTHONPATH=src python eda/balance_baseline.py
+PYTHONPATH=src python eda/refinery_outage_baseline.py
+PYTHONPATH=src python eda/api_baseline.py
+```
+
 ## 56.3. Использовать уже размеченные DeepSeek-поля
 
 В разметке уже есть:
