@@ -89,3 +89,21 @@ def test_delayed_report_cannot_enter_history_at_monday_cutoff(baseline) -> None:
     assert pd.isna(week.actual_lag1)
     assert pd.isna(week.surprise_lag1)
     assert week.actual_lag3 == 9.5
+
+
+def test_cushing_uses_last_published_week_before_monday(baseline) -> None:
+    from cushing_baseline import add_cushing_stocks
+
+    releases = pd.DataFrame(
+        {
+            "period": pd.to_datetime(["2025-12-12", "2025-12-19", "2025-12-26"]),
+            "release_date": pd.to_datetime(["2025-12-17", "2025-12-29", "2025-12-31"]),
+            "actual_mmbbl": [1.0, 2.0, 3.0],
+            "surprise_mmbbl": [1.0, 2.0, 3.0],
+        }
+    )
+    eia = releases[["period"]].assign(cushing_stocks_mmbbl=[21.0, 23.0, 31.0])
+    frame = add_cushing_stocks(baseline.monday_releases(releases), eia)
+
+    assert pd.isna(frame.cushing_stocks_mmbbl.iloc[0])
+    assert frame.cushing_stocks_mmbbl.iloc[1:].to_list() == [21.0, 21.0]
