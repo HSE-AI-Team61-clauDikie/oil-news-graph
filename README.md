@@ -14,6 +14,67 @@
 
 ---
 
+## Сервис FastAPI
+
+**Чекпойнт 4 · BASE.** В команде трое участников BASE и один участник PRO.
+24 декабря 2026 года Павел Ахтямов разрешил нашей команде сдать чекпойнт
+по требованиям BASE, хотя Роман Сергунцов учится в PRO.
+
+[Открыть сервис](https://serguntsov.ru/) · [Swagger UI](https://serguntsov.ru/docs) · [Вклад участников](#состав-команды)
+
+Шесть моделей OLS и Ridge прогнозируют отклонение недельного изменения запасов
+нефти в США от консенсуса. [Результаты исследования](docs/news_pipeline_and_baseline_report_ru.md)
+проверяются на 96 релизах EIA с 2 января 2025 по 28 октября 2026 года.
+Коэффициенты и недельные признаки входят в `src/service/regression.json`.
+Для запуска не нужны полные тексты статей или ключи источников.
+
+В корне проекта создайте `.env` по образцу `.env.example`. Задайте разные
+случайные значения для `POSTGRES_PASSWORD`, `ADMIN_PASSWORD` (от 16 символов)
+и `JWT_SECRET` (от 32 символов). Для каждого значения можно выполнить
+`openssl rand -hex 32`. Логин по умолчанию — `admin`.
+
+```bash
+docker compose up -d --build --wait
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS 'http://127.0.0.1:8000/experiments?method=ols&limit=3&offset=0'
+curl -fsS http://127.0.0.1:8000/forward \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"m1_counts_ols","release_date":"2025-01-02","article_count":3500}'
+```
+
+[Клиент](http://127.0.0.1:8000/) · [Swagger UI](http://127.0.0.1:8000/docs)
+
+При старте Alembic применяет миграции к PostgreSQL. В клиенте выберите модель
+и дату релиза. Пустые поля сохраняют архивные значения. Кнопка «Рассчитать
+прогноз» записывает сценарий в общую историю. Для удаления одной записи
+отправьте `username` и `password` в `POST /token`, вставьте `access_token`
+в **Authorize** и выполните `DELETE /history/{prediction_id}`. JWT действует 30 минут.
+
+### Дополнительные задания BASE
+
+| Пункт | Реализация |
+|---|---|
+| Структура приложения | Маршруты в `app.py`, схемы в `schemas.py`, расчёты в `regression.py`, работа с БД в `database.py`, JWT в `auth.py`. Сессия и проверка прав подключаются через `Depends`. |
+| Миграции и настройки | Alembic создаёт таблицы экспериментов и прогнозов. В `.env.example` перечислены настройки без секретов. |
+| Docker | `.dockerignore` ограничивает содержимое сборки. Процесс приложения работает с правами `10001:10001`. |
+| Тесты | `python3 -m pytest -q tests/service` с установленными зависимостями проекта и группы `tests`. TestClient проверяет `/info`, прогноз, историю, ошибки 422 и 401 и удаление по JWT в отдельной тестовой БД. |
+| Фильтры и страницы | [Эксперименты по методу](https://serguntsov.ru/experiments?method=ols&limit=2&offset=0) и [история по модели](https://serguntsov.ru/history?model=m1_counts_ols&limit=10&offset=0). Параметр `limit` задаёт размер страницы, `offset` пропускает первые записи. |
+| Изменение данных по JWT | Администратор может удалить один расчёт по его идентификатору. Остальная история и результаты экспериментов сохраняются. |
+
+### Воспроизведение результатов
+
+Для пересчёта распакуйте [снимок от 20.11.2026](https://drive.google.com/file/d/1vbnUTNlZ4WQ1Ms6qebLcQkEqcCYAHy-V/view)
+в отдельную папку `snapshot`. Из корня проекта с установленными зависимостями
+группы `eda` выполните команды ниже. Экспорт сверяет прогнозы каждой модели
+с результатами регрессии перед записью файла.
+
+```bash
+PYTHONPATH=eda:src python3 scripts/prepare_monday.py snapshot
+python3 scripts/run_baseline_regression.py
+PYTHONPATH=src python3 scripts/export_regression.py data/interim/baseline_regression \
+  oil-news-graph-dataset-2026-11-20 src/service/regression.json
+```
+
 ## Работа с репозиторием
 
 ### 1. Установка uv
@@ -95,12 +156,12 @@ Spread              = F_near − F_far
 
 ## Состав команды
 
-| Участник | GitHub | Зона ответственности |
+| Участник | GitHub | Зона ответственности в чекпойнте 4 |
 |:--|:--|:--|
-| Лященко Андрей | [@stirringrook](https://github.com/stirringrook) | _заполнить_ |
-| Карих Дмитрий | [@papafranchesco](https://github.com/papafranchesco) | _заполнить_ |
-| Андреев Иван | [@xenonblaq](https://github.com/xenonblaq) | CEO |
-| Сергунцов Роман | [@serguntsov](https://github.com/serguntsov) | NLP |
+| Лященко Андрей · BASE | [@stirringrook](https://github.com/stirringrook) | Фильтры и пагинация в `GET /experiments` и `GET /history`. Тесты API на pytest и TestClient для проверки прогноза, валидации и доступа по JWT. Восстановление недельных данных из снимка для воспроизведения расчётов сервиса (`prepare_monday.py`). |
+| Карих Дмитрий · BASE | [@papafranchesco](https://github.com/papafranchesco) | Маршруты FastAPI и схемы Pydantic, документация Swagger, веб-интерфейс с графиком прогнозов и историей расчётов, инструкция запуска в README. |
+| Андреев Иван · BASE | [@xenonblaq](https://github.com/xenonblaq) | Подключение шести обученных моделей к `POST /forward` через экспорт коэффициентов в `regression.json`. Выдача метрик и прогнозов по неделям через `GET /experiments/{id}/metrics`, сравнение моделей по выбранной метрике через `GET /models/compare`. |
+| Сергунцов Роман · PRO | [@serguntsov](https://github.com/serguntsov) | Таблицы PostgreSQL и сессии SQLAlchemy, миграции Alembic, выдача и проверка JWT, защита удаления записей из истории, сборка и запуск через Docker Compose. |
 
 ## Куратор
 
