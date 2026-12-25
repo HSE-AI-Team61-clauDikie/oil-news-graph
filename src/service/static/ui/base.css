@@ -1,0 +1,184 @@
+/* База компонентов: плотная типографика интерфейса, без декора. Цвета, шрифты, высоты контролов и радиусы
+   контейнеров — только из ролей темы (tokens.css в system/, theme-<имя>.css в client/); цветовых литералов нет, их ловит tokens.test.mjs. */
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--text); font: var(--t-body-s); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+/* Заголовки — Display Semibold шрифта темы (DESIGN.md 3.3); иначе браузер ставит свои размеры и жирный 700. */
+h1 { font: var(--t-page); } h2 { font: var(--t-h5); } h3, h4 { font: var(--t-h6); }
+/* outline, а не box-shadow: виден в режиме высокой контрастности. --accent — 5,08:1 к --surface,
+   4,64:1 к --bg и --accent-soft (WCAG 1.4.11 требует от индикатора фокуса ≥ 3:1). */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--text-muted); }
+.small { font: var(--t-caption); }
+/* Подпись группы («Избранное», «История изменений»): капса в бренде нет. */
+.caption { font: var(--t-caption-strong); color: var(--text-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Страница демо */
+.page { padding: 24px; display: grid; gap: 16px; align-content: start; min-height: 100vh; }
+/* Панель на странице отделяется фоном и границей, без тени (DESIGN.md 5). */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.card-pad { padding: 16px 20px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 12px 20px 0; }
+
+/* Кнопки: одна первичная на экран, остальное — вторичные */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-control); background: var(--surface); cursor: pointer; font: var(--t-ui-s); transition: background-color .15s, border-color .15s; }
+.btn:hover { background: var(--surface-muted); }
+/* Белый на --accent-fill — 5,08:1, на наведении — 6,04:1, на нажатии — 7,19:1. */
+.btn-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+.btn-primary:active { background: var(--accent-fill-press); border-color: var(--accent-fill-press); }
+.btn-ghost { border-color: transparent; background: none; }
+.btn-ghost:hover { background: var(--surface-muted); }
+.btn-sm { min-height: var(--control-h-compact); padding: 0 12px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* Ссылки: цвет роли. Нулевая специфичность — у компонента (хлебные крошки, вкладки, меню) свой цвет всегда сильнее.
+   Ссылка-кнопка и ссылка навигации не перекрашиваются: цвет от окружения, без подчёркивания. */
+:where(a) { color: var(--accent); }
+:where(a.btn) { color: inherit; text-decoration: none; }
+
+/* Рамка поля --border-control: 3,71:1 к --surface (WCAG 1.4.11). Кольцо фокуса — общее, из :focus-visible. */
+.input { height: var(--control-h); padding: 0 12px; border: 1px solid var(--border-control); border-radius: var(--radius-sm); background: var(--surface); }
+.input:focus { border-color: var(--accent); }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; height: var(--control-h-compact); padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-control); background: var(--surface); cursor: pointer; }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); } /* без смены начертания: чип не меняет ширину */
+
+.kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; font: var(--t-caption-strong); line-height: 1; color: var(--text-muted); background: var(--surface); }
+
+/* Статус: цвет + значок + слово, никогда только цвет */
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.status svg { width: 16px; height: 16px; flex: none; }
+.status-good { color: var(--good); } .status-warn { color: var(--warn); } .status-bad { color: var(--critical-text); } .status-info { color: var(--info); }
+
+/* Скелетон: показываем только если загрузка дольше секунды; статичный — мерцание отвлекает (библия §4.6) */
+.skeleton { background: var(--border); border-radius: var(--radius-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* none, а не .01ms: короткий переход visibility оставляет панель скрытой в момент focus() — фокус не входит. */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ---------- Компоненты ---------- */
+.icon { width: 16px; height: 16px; flex: none; }
+
+/* Средняя строка тянется: подпись в две строки не сдвигает число относительно соседних плиток ряда. */
+.kpi { padding: 16px 20px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; min-width: 0; }
+.kpi-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.kpi-label { color: var(--text-muted); }
+.kpi-main { align-self: end; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; min-width: 0; }
+.kpi-main .spark { flex: 0 1 112px; min-width: 48px; height: auto; } /* сжимается, когда число длинное */
+.kpi-value { font: var(--t-h2); white-space: nowrap; }
+.kpi-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* KPI на чужой подложке (стекло, панель): без своей рамки и фона. */
+.kpi.bare { padding: 4px 0; background: none; border: 0; }
+
+/* Явный контейнер для @container (architecture.md 7.1): правила ниже молчат, пока страница не поставила .cq на секцию. */
+.cq { container-type: inline-size; }
+.table-wrap { overflow: auto; max-height: var(--table-h, none); }
+table.data { width: 100%; border-collapse: separate; border-spacing: 0; }
+.data th { position: sticky; top: 0; z-index: 1; background: var(--surface); text-align: left; font: var(--t-ui-s); color: var(--text-muted); border-bottom: 1px solid var(--border); padding: 0; white-space: nowrap; }
+.data td { padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data .th-num, .data td.num { text-align: right; }
+.th-btn { width: 100%; display: inline-flex; align-items: center; gap: 4px; padding: 10px 12px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; justify-content: inherit; }
+.th-num .th-btn { justify-content: flex-end; }
+.th-btn:focus-visible { outline-offset: -2px; } /* снаружи кольцо срезает прокрутка .table-wrap и перекрывает соседний липкий th */
+.th-arrow { color: var(--icon); font-size: 12px; width: 10px; }
+[aria-sort="ascending"] .th-arrow, [aria-sort="descending"] .th-arrow { color: var(--accent); }
+.data tbody tr { cursor: pointer; }
+.data tbody tr:hover td { background: var(--surface-muted); }
+.data tbody tr.selected td { background: var(--accent-soft); }
+.data tbody tr.current td { background: var(--accent-soft); }
+.data tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.data .check { width: 40px; text-align: center; }
+.data input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.cell-edit { border: 1px dashed transparent; background: none; padding: 2px 6px; margin: -3px -7px; border-radius: 6px; cursor: text; font: inherit; color: inherit; }
+.cell-edit:hover { border-color: var(--border-control); }
+.cell-edit.saving { color: var(--text-muted); }
+.cell-input { height: var(--control-h-compact); width: 110px; text-align: right; }
+
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 20px; }
+.toolbar input[type="search"] { width: 280px; }
+.bulkbar { display: flex; align-items: center; gap: 12px; padding: 8px 20px; background: var(--accent-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.views { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.views button { border: 0; background: none; padding: 10px 12px; font: inherit; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.views button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.pager { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; color: var(--text-muted); }
+.pager > span { display: inline-flex; gap: 8px; }
+
+.panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 30; width: min(440px, 100vw); background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-raised); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .2s ease-out, visibility 0s .2s; }
+.panel.open { transform: none; visibility: visible; transition: transform .2s ease-out; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.panel-head h2 { font: var(--t-h4); }
+.panel-body { flex: 1; overflow: auto; padding: 16px 20px; display: grid; gap: 16px; align-content: start; }
+.panel-foot { padding: 12px 20px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+.facts dt { color: var(--text-muted); }
+.history { display: grid; gap: 10px; }
+.history li { list-style: none; display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
+
+.palette { margin: 12vh auto auto; width: min(620px, 100vw - 32px); padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); background: var(--layer-bg, var(--surface)); color: var(--text); }
+.palette::backdrop { background: var(--backdrop); }
+.palette-search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); color: var(--text-muted); }
+.palette-input { flex: 1; border: 0; font-size: 16px; background: none; color: var(--text); }
+.palette-list { list-style: none; padding: 6px; max-height: 360px; overflow: auto; }
+.palette-list li { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: center; padding: 9px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.palette-list li.on { background: var(--accent-soft); }
+.palette-empty { display: block !important; padding: 16px 10px !important; }
+.palette-foot { display: flex; gap: 6px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border); }
+
+/* Тост — тёмный слой поверх контента: графит бренда, акцент — Арктический (6,62:1 к графиту). */
+.toasts { position: fixed; left: 24px; bottom: 24px; z-index: 40; display: grid; gap: 8px; }
+.toast { display: flex; align-items: center; gap: 10px; min-width: 320px; max-width: 480px; padding: 8px 8px 8px 14px; border-radius: var(--radius); background: var(--surface-inverse); color: var(--on-inverse); box-shadow: var(--shadow-raised); animation: toast-in .18s ease-out; }
+.toast .icon { color: var(--accent-on-inverse); }
+.toast-error { background: var(--critical-soft); color: var(--text); border: 1px solid var(--critical); }
+.toast-error .icon { color: var(--critical); }
+.toast-text { flex: 1; }
+.toast .btn-ghost { color: inherit; }
+/* Наведение на тёмном тосте — подсветка цветом текста самой кнопки: светлый --surface-muted на графите гасит надпись.
+   Тост ошибки светлый — у него обычное наведение --surface-muted (--accent на нём 4,64:1). */
+.toast:not(.toast-error) .btn:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.toast-action { background: transparent; color: var(--accent-on-inverse); border-color: transparent; }
+.toast-error .toast-action { color: var(--accent); }
+.toast :focus-visible { outline-color: currentColor; } /* --accent на графите — 2:1; цвет текста кнопки — от 6,62:1 */
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+
+.state { display: grid; gap: 10px; justify-items: start; padding: 28px 20px; max-width: 520px; }
+.state-title { font: var(--t-h6); }
+.state-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.state-loading { display: grid; gap: 10px; padding: 16px 20px; }
+.sk-row { height: 18px; }
+
+.echart { width: 100%; min-width: 0; overflow: hidden; } /* холст не держит ширину колонки */
+.card { min-width: 0; }
+
+/* Таблица карточками в узком контейнере (.cq < 640 px): строка — карточка «подпись: значение», первая ячейка — заголовок.
+   Только у таблиц с .is-stack и data-label у ячеек. Шапка скрыта: невидимых кнопок сортировки в порядке Tab быть не должно. Селекторы с table — сильнее правил реестра. */
+@container (max-width: 639px) {
+  table.data.is-stack, table.data.is-stack tbody, table.data.is-stack tr, table.data.is-stack td { display: block; }
+  table.data.is-stack thead { display: none; } /* подписи читает скринридер из data-label; сортировка на телефоне — через «Вид» */
+  table.data.is-stack tbody tr { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  table.data.is-stack td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; height: auto; min-width: 0; padding: 6px 0; border: 0; background: none; text-align: right; white-space: normal; position: static; }
+  table.data.is-stack td::before { content: attr(data-label); flex: none; color: var(--text-muted); text-align: left; }
+  table.data.is-stack td:first-child { display: block; padding-bottom: 8px; font: var(--t-ui-s); text-align: left; }
+  table.data.is-stack td:first-child::before { content: none; }
+  table.data.is-stack tbody tr:hover td, table.data.is-stack tbody tr.current td { background: none; }
+  table.data.is-stack tbody tr.current { box-shadow: inset 3px 0 0 var(--accent); }
+  /* Карточки листаются страницей: прокрутка внутри блока на телефоне прячет список. */
+  .table-wrap:has(> table.data.is-stack) { max-height: none; overflow: visible; }
+}
+
+/* Табличные цифры — после всех шорткатов font:, которые их сбрасывают. */
+.num, .kpi-value { font-variant-numeric: tabular-nums; }
+
+/* ---------- Касание: цели от 44 px (WCAG 2.5.5), поля 16 px ---------- */
+/* Зависит от способа ввода, а не от ширины окна: окно 1440 с мышью остаётся плотным. Размеры control-h задаёт тема. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px; } /* при меньшем кегле iOS увеличивает страницу в фокусе */
+  .btn, .chip, .input { min-height: 44px; }
+  .th-btn { min-height: 44px; }
+  .data input[type="checkbox"] { width: 24px; height: 24px; }
+  .palette-list li { min-height: 44px; }
+}

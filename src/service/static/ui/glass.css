@@ -1,0 +1,54 @@
+/* Стекло направления B: client/DESIGN.md 7, client/docs/architecture.md 3.6.
+   Цвета только ролями --glass-* из темы. Стекло ставим на 1–3 крупных слоя в кадре
+   (боковая панель, панель показателей, поповер или окно), не на каждую карточку.
+   Под плотными таблицами, формами и длинным текстом стекла нет: там сплошной --surface. */
+
+/* Сцена: градиентное поле на всю страницу. Без неё стеклу нечего размывать. */
+.glass-scene { position: fixed; inset: 0; z-index: -1; background: var(--glass-scene); pointer-events: none; }
+
+/* Regular: размытие плюс заливка. С текстом только он. */
+.glass {
+  --glass-bg: var(--glass-fill);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 14px 36px -14px var(--glass-shadow);
+}
+/* Плотное стекло для слоёв с текстом над таблицей: поповер, окно подтверждения. */
+.glass.is-strong { --glass-bg: var(--glass-fill-strong); }
+
+/* Слои поверх контента (поповер, меню, окна подтверждения и палитры): фон берёт роль --layer-bg темы
+   (в базе — плотное стекло), здесь добавлены размытие, край и тень. Подключать после модулей ядра. */
+:is(.popover, .menu, .confirm, .palette) {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 14px 36px -14px var(--glass-shadow);
+}
+
+/* Контролы на стекле: прозрачные, подсветка наведения от цвета текста, а не непрозрачная заливка. */
+.glass :is(.btn, .chip):not(.btn-primary) { background: transparent; }
+.glass :is(.btn, .chip):not(.btn-primary):hover { background: color-mix(in oklab, currentColor 8%, transparent); }
+.glass .chip[aria-pressed="true"] { background: var(--accent-soft); }
+.glass .input { background: color-mix(in oklab, var(--surface) 55%, transparent); }
+
+/* Запасной вариант: сплошная --glass-solid, без размытия и без подсветки по краю. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :is(.popover, .menu, .confirm, .palette) { --layer-bg: var(--glass-solid); }
+  .glass, .glass.is-strong { --glass-bg: var(--glass-solid); box-shadow: 0 14px 36px -14px var(--glass-shadow); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :is(.popover, .menu, .confirm, .palette) { --layer-bg: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass, .glass.is-strong { --glass-bg: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 14px 36px -14px var(--glass-shadow); }
+}
+/* Слабое устройство: theme-init.js ставит data-glass="off"; ?glass=off показывает вариант вручную. */
+:root[data-glass="off"] :is(.popover, .menu, .confirm, .palette) { --layer-bg: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-glass="off"] .glass, :root[data-glass="off"] .glass.is-strong {
+  --glass-bg: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 14px 36px -14px var(--glass-shadow);
+}
+@media (forced-colors: active) {
+  :is(.popover, .menu, .confirm, .palette) { --layer-bg: Canvas; border-color: CanvasText; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass, .glass.is-strong { background: Canvas; border-color: CanvasText; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass-scene { display: none; }
+}

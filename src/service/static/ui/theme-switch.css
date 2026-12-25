@@ -1,0 +1,10 @@
+/* Переключатель темы: theme-switch.js. Цель касания 44 px, на телефоне 48 (architecture.md 3.5). */
+.theme-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: calc(var(--radius-sm) + 5px); background: color-mix(in oklab, currentColor 7%, transparent); }
+.theme-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: max(44px, var(--control-h)); min-height: max(44px, var(--control-h)); padding: 0 10px; border: 0; border-radius: calc(var(--radius-sm) + 2px); background: none; color: inherit; font: var(--t-caption-strong); cursor: pointer; transition: background-color .15s; }
+.theme-switch button:hover { background: color-mix(in oklab, currentColor 8%, transparent); }
+.theme-switch button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 2px var(--glass-shadow); }
+.ts-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.theme-switch.is-compact .ts-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Широкий вариант в боковой панели: значок над словом на всю ширину. */
+.theme-switch.is-stacked { display: flex; }
+.theme-switch.is-stacked button { flex: 1; flex-direction: column; gap: 2px; padding: 6px 4px; }

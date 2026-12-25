@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrations/
+!migrations/**/*.py
+!src/
+!src/service/
+!src/service/**
+**/__pycache__/
+**/*.pyc
+**/.DS_Store

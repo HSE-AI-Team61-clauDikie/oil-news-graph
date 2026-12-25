@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Запасы нефти в США · Oil News Graph</title>
+  <link rel="icon" href="data:,">
+  <script src="/ui/theme-init.js" data-product="oil-news"></script>
+  <link rel="stylesheet" href="/ui/theme-neutral.css">
+  <link rel="stylesheet" href="/ui/base.css">
+  <link rel="stylesheet" href="/ui/glass.css">
+  <link rel="stylesheet" href="/ui/theme-switch.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="importmap">{"imports":{"preact":"/ui/preact.js"}}</script>
+  <script type="module" src="/client.js"></script>
+</head>
+<body>
+  <div class="glass-scene"></div>
+  <header class="glass">
+    <div class="bar">
+      <a class="brand" href="#models">
+        <svg width="35" height="38" viewBox="0 0 36 40" aria-hidden="true">
+          <path fill="var(--accent-fill)" d="M18 1C13 8 3 19 3 25a15 15 0 0 0 30 0C33 19 23 8 18 1Z"/>
+          <path d="M10 28v-4m5 7V20m5 11V16m5 12v-6" fill="none" stroke="var(--on-accent)" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        Oil News Graph
+      </a>
+      <nav aria-label="Основное меню">
+        <a href="#models">Модели</a>
+        <a href="#history">История</a>
+        <a href="/docs" target="_blank" rel="noopener">Swagger
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12l8-8M5 4h7v7" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+        </a>
+      </nav>
+      <div id="theme"></div>
+    </div>
+  </header>
+  <main id="main"></main>
+</body>
+</html>
